@@ -1,0 +1,34 @@
+@model CashRadar.ViewModels.Atm.AtmFormViewModel
+@{
+    ViewData["Title"] = "Add ATM";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h2 class="mb-1">Add ATM</h2>
+        <p class="text-muted mb-0">Register a new ATM master record. New ATMs start as enabled (soft active).</p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary">Back to ATMs</a>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <form asp-action="Create" method="post">
+            @if (ViewData.ModelState.TryGetValue(string.Empty, out var modelErrors) && modelErrors.Errors.Count > 0)
+            {
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            }
+
+            <partial name="_AtmFormFields" model="Model" />
+
+            <div class="mt-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Create ATM</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

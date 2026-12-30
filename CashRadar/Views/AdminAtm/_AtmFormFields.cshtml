@@ -1,0 +1,64 @@
+@model CashRadar.ViewModels.Atm.AtmFormViewModel
+@using CashRadar.Models.Enums
+@{
+    var statusOptions = ViewBag.OperationalStatusOptions as IEnumerable<SelectListItem>
+        ?? Enum.GetValues<OperationalStatus>()
+            .Select(s => new SelectListItem(s.ToString(), s.ToString()));
+}
+
+<div class="row g-3">
+    <div class="col-md-4">
+        <label asp-for="AtmCode" class="form-label"></label>
+        <input asp-for="AtmCode" class="form-control text-uppercase" maxlength="50" placeholder="e.g., ATM-PUN-TEST01" autocomplete="off" />
+        <div class="form-text">Automatically trimmed and uppercased. Letters, digits, hyphens, and underscores only.</div>
+        <span asp-validation-for="AtmCode" class="text-danger"></span>
+    </div>
+
+    <div class="col-md-5">
+        <label asp-for="BranchName" class="form-label"></label>
+        <input asp-for="BranchName" class="form-control" maxlength="150" placeholder="e.g., Shivajinagar Main Branch" />
+        <span asp-validation-for="BranchName" class="text-danger"></span>
+    </div>
+
+    <div class="col-md-3">
+        <label asp-for="OperationalStatus" class="form-label"></label>
+        <select asp-for="OperationalStatus" asp-items="statusOptions" class="form-select"></select>
+        <span asp-validation-for="OperationalStatus" class="text-danger"></span>
+    </div>
+
+    <div class="col-12">
+        <label asp-for="AddressLine" class="form-label"></label>
+        <input asp-for="AddressLine" class="form-control" maxlength="255" placeholder="Street address and landmark" />
+        <span asp-validation-for="AddressLine" class="text-danger"></span>
+    </div>
+
+    <div class="col-md-4">
+        <label asp-for="Area" class="form-label"></label>
+        <input asp-for="Area" class="form-control" maxlength="100" placeholder="e.g., Shivajinagar" />
+        <span asp-validation-for="Area" class="text-danger"></span>
+    </div>
+
+    <div class="col-md-4">
+        <label asp-for="City" class="form-label"></label>
+        <input asp-for="City" class="form-control" maxlength="100" placeholder="e.g., Pune" />
+        <span asp-validation-for="City" class="text-danger"></span>
+    </div>
+
+    <div class="col-md-4">
+        <label asp-for="State" class="form-label"></label>
+        <input asp-for="State" class="form-control" maxlength="100" placeholder="e.g., Maharashtra" />
+        <span asp-validation-for="State" class="text-danger"></span>
+    </div>
+
+    <div class="col-md-4">
+        <label asp-for="PinCode" class="form-label"></label>
+        <input asp-for="PinCode" class="form-control" maxlength="6" inputmode="numeric" placeholder="e.g., 411005" />
+        <span asp-validation-for="PinCode" class="text-danger"></span>
+    </div>
+
+    <div class="col-md-8">
+        <label asp-for="ContactDetails" class="form-label"></label>
+        <input asp-for="ContactDetails" class="form-control" maxlength="150" placeholder="Optional helpline phone or branch contact" />
+        <span asp-validation-for="ContactDetails" class="text-danger"></span>
+    </div>
+</div>

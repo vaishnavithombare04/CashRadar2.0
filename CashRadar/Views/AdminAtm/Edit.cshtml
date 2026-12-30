@@ -1,0 +1,39 @@
+@model CashRadar.ViewModels.Atm.AtmFormViewModel
+@{
+    ViewData["Title"] = "Edit ATM";
+    var atmId = (long)(ViewData["AtmId"] ?? 0L);
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h2 class="mb-1">Edit ATM</h2>
+        <p class="text-muted mb-0">Update ATM details or operational status. Activation state is managed from the ATM list.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="Edit" asp-route-id="@atmId" class="btn btn-outline-primary">Reload Latest</a>
+        <a asp-action="Index" class="btn btn-outline-secondary">Back to ATMs</a>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <form asp-action="Edit" asp-route-id="@atmId" method="post">
+            <input type="hidden" asp-for="RowVersion" />
+            @if (ViewData.ModelState.TryGetValue(string.Empty, out var modelErrors) && modelErrors.Errors.Count > 0)
+            {
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            }
+
+            <partial name="_AtmFormFields" model="Model" />
+
+            <div class="mt-4 d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Save Changes</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
