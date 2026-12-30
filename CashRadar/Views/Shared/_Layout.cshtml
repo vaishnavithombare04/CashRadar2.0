@@ -1,4 +1,5 @@
-﻿<!DOCTYPE html>
+@using CashRadar.Security
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
@@ -26,6 +27,27 @@
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
                         </li>
+                        @if (User.Identity?.IsAuthenticated == true)
+                        {
+                            @if (User.IsInRole(AppRoles.Customer))
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link text-dark" asp-area="" asp-controller="Portal" asp-action="Customer">Customer Portal</a>
+                                </li>
+                            }
+                            @if (User.IsInRole(AppRoles.OpsAdmin) || User.IsInRole(AppRoles.SysAdmin))
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link text-dark" asp-area="" asp-controller="Portal" asp-action="Ops">Ops Portal</a>
+                                </li>
+                            }
+                            @if (User.IsInRole(AppRoles.SysAdmin))
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link text-dark" asp-area="" asp-controller="Portal" asp-action="SysAdmin">SysAdmin Portal</a>
+                                </li>
+                            }
+                        }
                     </ul>
                     <partial name="_LoginPartial" />
                 </div>
