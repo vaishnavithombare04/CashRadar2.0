@@ -1,3 +1,4 @@
+using CashRadar.Security;
 using CashRadar.Services;
 using CashRadar.ViewModels.Account;
 using Microsoft.AspNetCore.Authorization;
@@ -78,7 +79,7 @@ namespace CashRadar.Controllers
             var result = await _authService.LoginAsync(model);
             if (result.Succeeded)
             {
-                return RedirectToLocal(model.ReturnUrl);
+                return RedirectAfterLogin(model.ReturnUrl, result.Roles);
             }
 
             foreach (var error in result.Errors)
@@ -103,6 +104,26 @@ namespace CashRadar.Controllers
         public IActionResult AccessDenied()
         {
             return View();
+        }
+
+        private IActionResult RedirectAfterLogin(string? returnUrl, IReadOnlyList<string> roles)
+        {
+            if (!string.IsNullOrWhiteSpace(returnUrl) && Url.IsLocalUrl(returnUrl))
+            {
+                return LocalRedirect(returnUrl);
+            }
+
+            if (roles.Contains(AppRoles.SysAdmin))
+            {
+                return RedirectToAction("SysAdmin", "Portal");
+            }
+
+            if (roles.Contains(AppRoles.OpsAdmin))
+            {
+                return RedirectToAction("Ops", "Portal");
+            }
+
+            return RedirectToAction("Index", "Home");
         }
 
         private IActionResult RedirectToLocal(string? returnUrl)

@@ -100,6 +100,381 @@ namespace CashRadar.Data.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("CashRadar.Models.Domain.Atm", b =>
+                {
+                    b.Property<long>("AtmId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("AtmId"));
+
+                    b.Property<string>("AddressLine")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<string>("Area")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("AtmCode")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("BranchName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("City")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ContactDetails")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.Property<string>("OperationalStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("PinCode")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("AtmId");
+
+                    b.HasIndex("AtmCode")
+                        .IsUnique();
+
+                    b.HasIndex("IsActive", "OperationalStatus", "City", "Area", "PinCode");
+
+                    b.ToTable("Atms");
+                });
+
+            modelBuilder.Entity("CashRadar.Models.Domain.AtmServiceMapping", b =>
+                {
+                    b.Property<long>("AtmId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("ServiceId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("AtmId", "ServiceId");
+
+                    b.HasIndex("ServiceId");
+
+                    b.ToTable("AtmServiceMappings");
+                });
+
+            modelBuilder.Entity("CashRadar.Models.Domain.AtmServiceType", b =>
+                {
+                    b.Property<long>("ServiceId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("ServiceId"));
+
+                    b.Property<string>("ServiceName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("ServiceId");
+
+                    b.HasIndex("ServiceName")
+                        .IsUnique();
+
+                    b.ToTable("AtmServiceTypes");
+                });
+
+            modelBuilder.Entity("CashRadar.Models.Domain.AuditLog", b =>
+                {
+                    b.Property<long>("AuditId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("AuditId"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("ActorUserId")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Details")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("EntityId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("AuditId");
+
+                    b.HasIndex("Action");
+
+                    b.HasIndex("ActorUserId");
+
+                    b.HasIndex("CreatedAtUtc")
+                        .IsDescending();
+
+                    b.HasIndex("EntityType", "EntityId");
+
+                    b.ToTable("AuditLogs");
+                });
+
+            modelBuilder.Entity("CashRadar.Models.Domain.CashDenomination", b =>
+                {
+                    b.Property<long>("DenominationId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("DenominationId"));
+
+                    b.Property<int>("DenominationValue")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
+
+                    b.HasKey("DenominationId");
+
+                    b.HasIndex("DenominationValue")
+                        .IsUnique();
+
+                    b.ToTable("CashDenominations", t =>
+                        {
+                            t.HasCheckConstraint("CK_CashDenominations_DenominationValue_Positive", "[DenominationValue] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("CashRadar.Models.Domain.CashUpdate", b =>
+                {
+                    b.Property<long>("CashUpdateId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("CashUpdateId"));
+
+                    b.Property<long>("AtmId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Remarks")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<decimal>("TotalEstimatedCash")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<string>("TransactionType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("UpdateTimeUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("CashUpdateId");
+
+                    b.HasIndex("UpdatedByUserId");
+
+                    b.HasIndex("AtmId", "UpdateTimeUtc", "CashUpdateId")
+                        .IsDescending(false, true, true);
+
+                    b.ToTable("CashUpdates");
+                });
+
+            modelBuilder.Entity("CashRadar.Models.Domain.CashUpdateDetail", b =>
+                {
+                    b.Property<long>("DetailId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("DetailId"));
+
+                    b.Property<long>("CashUpdateId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("DenominationId")
+                        .HasColumnType("bigint");
+
+                    b.Property<decimal>("EstimatedAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("decimal(12,2)");
+
+                    b.Property<int>("NoteCount")
+                        .HasColumnType("int");
+
+                    b.HasKey("DetailId");
+
+                    b.HasIndex("DenominationId");
+
+                    b.HasIndex("CashUpdateId", "DenominationId")
+                        .IsUnique();
+
+                    b.ToTable("CashUpdateDetails", t =>
+                        {
+                            t.HasCheckConstraint("CK_CashUpdateDetails_NoteCount_NonNegative", "[NoteCount] >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("CashRadar.Models.Domain.IssueHistory", b =>
+                {
+                    b.Property<long>("HistoryId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("HistoryId"));
+
+                    b.Property<DateTime>("ChangedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ChangedByUserId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<long>("IssueId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("NewStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("OldStatus")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.HasKey("HistoryId");
+
+                    b.HasIndex("ChangedByUserId");
+
+                    b.HasIndex("IssueId", "ChangedAtUtc");
+
+                    b.ToTable("IssueHistories");
+                });
+
+            modelBuilder.Entity("CashRadar.Models.Domain.IssueReport", b =>
+                {
+                    b.Property<long>("IssueId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("IssueId"));
+
+                    b.Property<long>("AtmId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CustomerId")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("IssueType")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("ReferenceNumber")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("ResolutionNotes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("ResolvedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("IssueId");
+
+                    b.HasIndex("AtmId");
+
+                    b.HasIndex("ReferenceNumber")
+                        .IsUnique();
+
+                    b.HasIndex("CustomerId", "CreatedAtUtc")
+                        .IsDescending(false, true);
+
+                    b.HasIndex("Status", "CreatedAtUtc")
+                        .IsDescending(false, true);
+
+                    b.ToTable("IssueReports");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
                 {
                     b.Property<string>("Id")
@@ -237,6 +612,111 @@ namespace CashRadar.Data.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("CashRadar.Models.Domain.AtmServiceMapping", b =>
+                {
+                    b.HasOne("CashRadar.Models.Domain.Atm", "Atm")
+                        .WithMany("ServiceMappings")
+                        .HasForeignKey("AtmId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CashRadar.Models.Domain.AtmServiceType", "ServiceType")
+                        .WithMany("AtmMappings")
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Atm");
+
+                    b.Navigation("ServiceType");
+                });
+
+            modelBuilder.Entity("CashRadar.Models.Domain.AuditLog", b =>
+                {
+                    b.HasOne("CashRadar.Models.ApplicationUser", "ActorUser")
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ActorUser");
+                });
+
+            modelBuilder.Entity("CashRadar.Models.Domain.CashUpdate", b =>
+                {
+                    b.HasOne("CashRadar.Models.Domain.Atm", "Atm")
+                        .WithMany("CashUpdates")
+                        .HasForeignKey("AtmId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CashRadar.Models.ApplicationUser", "UpdatedByUser")
+                        .WithMany()
+                        .HasForeignKey("UpdatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Atm");
+
+                    b.Navigation("UpdatedByUser");
+                });
+
+            modelBuilder.Entity("CashRadar.Models.Domain.CashUpdateDetail", b =>
+                {
+                    b.HasOne("CashRadar.Models.Domain.CashUpdate", "CashUpdate")
+                        .WithMany("Details")
+                        .HasForeignKey("CashUpdateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CashRadar.Models.Domain.CashDenomination", "Denomination")
+                        .WithMany("CashUpdateDetails")
+                        .HasForeignKey("DenominationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CashUpdate");
+
+                    b.Navigation("Denomination");
+                });
+
+            modelBuilder.Entity("CashRadar.Models.Domain.IssueHistory", b =>
+                {
+                    b.HasOne("CashRadar.Models.ApplicationUser", "ChangedByUser")
+                        .WithMany()
+                        .HasForeignKey("ChangedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CashRadar.Models.Domain.IssueReport", "IssueReport")
+                        .WithMany("History")
+                        .HasForeignKey("IssueId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ChangedByUser");
+
+                    b.Navigation("IssueReport");
+                });
+
+            modelBuilder.Entity("CashRadar.Models.Domain.IssueReport", b =>
+                {
+                    b.HasOne("CashRadar.Models.Domain.Atm", "Atm")
+                        .WithMany("IssueReports")
+                        .HasForeignKey("AtmId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("CashRadar.Models.ApplicationUser", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Atm");
+
+                    b.Navigation("Customer");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -286,6 +766,35 @@ namespace CashRadar.Data.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("CashRadar.Models.Domain.Atm", b =>
+                {
+                    b.Navigation("CashUpdates");
+
+                    b.Navigation("IssueReports");
+
+                    b.Navigation("ServiceMappings");
+                });
+
+            modelBuilder.Entity("CashRadar.Models.Domain.AtmServiceType", b =>
+                {
+                    b.Navigation("AtmMappings");
+                });
+
+            modelBuilder.Entity("CashRadar.Models.Domain.CashDenomination", b =>
+                {
+                    b.Navigation("CashUpdateDetails");
+                });
+
+            modelBuilder.Entity("CashRadar.Models.Domain.CashUpdate", b =>
+                {
+                    b.Navigation("Details");
+                });
+
+            modelBuilder.Entity("CashRadar.Models.Domain.IssueReport", b =>
+                {
+                    b.Navigation("History");
                 });
 #pragma warning restore 612, 618
         }

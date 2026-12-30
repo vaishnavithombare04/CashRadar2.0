@@ -1,5 +1,6 @@
 using CashRadar.Data;
 using CashRadar.Models;
+using CashRadar.Security;
 using CashRadar.ViewModels.Account;
 using Microsoft.AspNetCore.Identity;
 
@@ -35,9 +36,9 @@ namespace CashRadar.Services
             var normalizedName = model.FullName.Trim();
             var normalizedEmail = model.Email.Trim();
 
-            if (!await _roleManager.RoleExistsAsync(RoleNames.Customer))
+            if (!await _roleManager.RoleExistsAsync(AppRoles.Customer))
             {
-                var roleResult = await _roleManager.CreateAsync(new IdentityRole(RoleNames.Customer));
+                var roleResult = await _roleManager.CreateAsync(new IdentityRole(AppRoles.Customer));
                 if (!roleResult.Succeeded)
                 {
                     return AuthResult.Failure(roleResult.Errors.Select(e => e.Description));
@@ -62,7 +63,7 @@ namespace CashRadar.Services
                 return AuthResult.Failure(createResult.Errors.Select(e => e.Description));
             }
 
-            var addRoleResult = await _userManager.AddToRoleAsync(user, RoleNames.Customer);
+            var addRoleResult = await _userManager.AddToRoleAsync(user, AppRoles.Customer);
             if (!addRoleResult.Succeeded)
             {
                 await transaction.RollbackAsync();
@@ -72,7 +73,7 @@ namespace CashRadar.Services
             await transaction.CommitAsync();
 
             await _signInManager.SignInAsync(user, isPersistent: false);
-            return AuthResult.Success();
+            return AuthResult.Success(new[] { AppRoles.Customer });
         }
 
         public async Task<AuthResult> LoginAsync(LoginViewModel model)
@@ -101,7 +102,8 @@ namespace CashRadar.Services
                 return AuthResult.Failure(GenericLoginError);
             }
 
-            return AuthResult.Success();
+            var roles = (await _userManager.GetRolesAsync(user)).ToArray();
+            return AuthResult.Success(roles);
         }
 
         public Task LogoutAsync()
