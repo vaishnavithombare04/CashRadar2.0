@@ -20,6 +20,23 @@ namespace CashRadar.Services
 
         Task<AtmFormViewModel?> GetForEditAsync(long atmId, CancellationToken cancellationToken = default);
 
+        Task<List<ServiceCheckboxOptionViewModel>> GetServiceCheckboxOptionsAsync(
+            IEnumerable<long>? selectedServiceIds = null,
+            CancellationToken cancellationToken = default);
+
+        Task<AtmServiceTypesPageViewModel> GetServiceTypesPageAsync(CancellationToken cancellationToken = default);
+
+        Task<AtmOperationResult> CreateServiceTypeAsync(
+            string serviceName,
+            string actorUserId,
+            CancellationToken cancellationToken = default);
+
+        Task<AtmOperationResult> RenameServiceTypeAsync(
+            long serviceId,
+            string serviceName,
+            string actorUserId,
+            CancellationToken cancellationToken = default);
+
         Task<AtmOperationResult> CreateAtmAsync(
             AtmFormViewModel model,
             string actorUserId,

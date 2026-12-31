@@ -1,0 +1,157 @@
+@model CashRadar.ViewModels.Search.AtmSearchPageViewModel
+@using CashRadar.Models.Enums
+@using CashRadar.ViewModels.Search
+@{
+    ViewData["Title"] = "Find ATMs";
+
+    string BuildPageUrl(int targetPage)
+    {
+        var routeValues = new Dictionary<string, string?>();
+        if (!string.IsNullOrWhiteSpace(Model.Criteria.City)) routeValues["City"] = Model.Criteria.City;
+        if (!string.IsNullOrWhiteSpace(Model.Criteria.Area)) routeValues["Area"] = Model.Criteria.Area;
+        if (!string.IsNullOrWhiteSpace(Model.Criteria.PinCode)) routeValues["PinCode"] = Model.Criteria.PinCode;
+        routeValues["StatusFilter"] = Model.Criteria.StatusFilter;
+        routeValues["Page"] = targetPage.ToString();
+        routeValues["PageSize"] = Model.PageSize.ToString();
+
+        var qs = string.Join("&", routeValues.Select(kv => $"{Uri.EscapeDataString(kv.Key)}={Uri.EscapeDataString(kv.Value ?? string.Empty)}"));
+        foreach (var serviceId in Model.Criteria.ServiceIds)
+        {
+            qs += $"&ServiceIds={serviceId}";
+        }
+
+        return $"{Url.Action("Index", "AtmSearch")}?{qs}";
+    }
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h2 class="mb-1">Find ATMs</h2>
+        <p class="text-muted mb-0">
+            Search active ATMs and check latest <strong>estimated</strong> cash availability (not live banking transactions).
+        </p>
+    </div>
+    <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Back to Home</a>
+</div>
+
+@if (Model.ValidationMessages.Count > 0)
+{
+    <div class="alert alert-warning" role="alert">
+        <ul class="mb-0">
+            @foreach (var message in Model.ValidationMessages)
+            {
+                <li>@message</li>
+            }
+        </ul>
+    </div>
+}
+
+<form asp-controller="AtmSearch" asp-action="Index" method="get" class="card shadow-sm mb-4">
+    <div class="card-body">
+        <input type="hidden" name="Page" value="1" />
+        <input type="hidden" name="PageSize" value="@Model.PageSize" />
+
+        <div class="row g-3">
+            <div class="col-md-3">
+                <label for="City" class="form-label mb-1">City</label>
+                <input id="City" name="City" value="@Model.Criteria.City" maxlength="100" class="form-control" placeholder="e.g., Pune" />
+            </div>
+            <div class="col-md-3">
+                <label for="Area" class="form-label mb-1">Area</label>
+                <input id="Area" name="Area" value="@Model.Criteria.Area" maxlength="100" class="form-control" placeholder="e.g., Shivajinagar" />
+            </div>
+            <div class="col-md-3">
+                <label for="PinCode" class="form-label mb-1">PIN Code</label>
+                <input id="PinCode" name="PinCode" value="@Model.Criteria.PinCode" maxlength="10" inputmode="numeric" class="form-control" placeholder="e.g., 411005" />
+            </div>
+            <div class="col-md-3">
+                <label for="StatusFilter" class="form-label mb-1">Operational Status</label>
+                <select id="StatusFilter" name="StatusFilter" class="form-select">
+                    <option value="@nameof(OperationalStatus.Active)" selected="@(Model.Criteria.StatusFilter == nameof(OperationalStatus.Active))">Active</option>
+                    <option value="@nameof(OperationalStatus.OutOfService)" selected="@(Model.Criteria.StatusFilter == nameof(OperationalStatus.OutOfService))">Out of Service</option>
+                    <option value="@nameof(OperationalStatus.TemporarilyClosed)" selected="@(Model.Criteria.StatusFilter == nameof(OperationalStatus.TemporarilyClosed))">Temporarily Closed</option>
+                    <option value="@AtmSearchCriteriaViewModel.AllStatusesValue" selected="@(Model.Criteria.StatusFilter == AtmSearchCriteriaViewModel.AllStatusesValue)">All Statuses</option>
+                </select>
+            </div>
+        </div>
+
+        @if (Model.AvailableServices.Count > 0)
+        {
+            <div class="mt-3">
+                <div class="form-label mb-1">
+                    Supported Services <span class="text-muted small">(matches <strong>ANY</strong> selected service)</span>
+                </div>
+                <div class="d-flex flex-wrap gap-3 border rounded p-2 bg-light">
+                    @foreach (var service in Model.AvailableServices)
+                    {
+                        <div class="form-check">
+                            <input class="form-check-input"
+                                   type="checkbox"
+                                   id="filter_service_@service.ServiceId"
+                                   name="ServiceIds"
+                                   value="@service.ServiceId"
+                                   checked="@service.IsSelected" />
+                            <label class="form-check-label" for="filter_service_@service.ServiceId">@service.ServiceName</label>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+
+        <div class="mt-3 d-flex gap-2">
+            <button type="submit" class="btn btn-primary">Search ATMs</button>
+            <a asp-controller="AtmSearch" asp-action="Index" class="btn btn-outline-secondary">Reset</a>
+        </div>
+    </div>
+</form>
+
+<div class="d-flex justify-content-between align-items-center mb-2">
+    <div class="small text-muted">
+        @if (Model.TotalCount == 0)
+        {
+            <span>No matching ATMs found.</span>
+        }
+        else
+        {
+            <span>Showing @Model.Items.Count of @Model.TotalCount active ATM(s) &bull; Page @Model.Page of @Model.TotalPages</span>
+        }
+    </div>
+</div>
+
+@if (Model.Items.Count == 0)
+{
+    <div class="alert alert-info" role="alert">
+        No active ATMs matched your search filters. Try clearing one or more filters or selecting <strong>All Statuses</strong>.
+    </div>
+}
+else
+{
+    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
+        @foreach (var atm in Model.Items)
+        {
+            <div class="col">
+                <partial name="_AtmCard" model="atm" />
+            </div>
+        }
+    </div>
+
+    @if (Model.TotalPages > 1)
+    {
+        <nav aria-label="ATM search pagination" class="mt-4">
+            <ul class="pagination justify-content-center">
+                <li class="page-item @(Model.HasPreviousPage ? string.Empty : "disabled")">
+                    <a class="page-link" href="@(Model.HasPreviousPage ? BuildPageUrl(Model.Page - 1) : "#")">Previous</a>
+                </li>
+                @for (var p = 1; p <= Model.TotalPages; p++)
+                {
+                    <li class="page-item @(p == Model.Page ? "active" : string.Empty)">
+                        <a class="page-link" href="@BuildPageUrl(p)">@p</a>
+                    </li>
+                }
+                <li class="page-item @(Model.HasNextPage ? string.Empty : "disabled")">
+                    <a class="page-link" href="@(Model.HasNextPage ? BuildPageUrl(Model.Page + 1) : "#")">Next</a>
+                </li>
+            </ul>
+        </nav>
+    }
+}

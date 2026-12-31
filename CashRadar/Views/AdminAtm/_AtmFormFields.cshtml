@@ -61,4 +61,41 @@
         <input asp-for="ContactDetails" class="form-control" maxlength="150" placeholder="Optional helpline phone or branch contact" />
         <span asp-validation-for="ContactDetails" class="text-danger"></span>
     </div>
+
+    <div class="col-12">
+        <label class="form-label d-block">Supported Services</label>
+        @if (Model.AvailableServices.Count == 0)
+        {
+            <div class="alert alert-warning mb-0 py-2">
+                No ATM service types are available. Add services from <a asp-action="Services">Manage Services</a>.
+            </div>
+        }
+        else
+        {
+            <div class="border rounded p-3 bg-light">
+                <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-2">
+                    @foreach (var service in Model.AvailableServices)
+                    {
+                        <div class="col">
+                            <div class="form-check">
+                                <input class="form-check-input"
+                                       type="checkbox"
+                                       id="service_@service.ServiceId"
+                                       name="SelectedServiceIds"
+                                       value="@service.ServiceId"
+                                       checked="@service.IsSelected" />
+                                <label class="form-check-label" for="service_@service.ServiceId">
+                                    @service.ServiceName
+                                </label>
+                            </div>
+                        </div>
+                    }
+                </div>
+                <div class="form-text mt-2">
+                    Select all services supported by this ATM. Leave all unchecked to clear supported services.
+                </div>
+            </div>
+        }
+        <span asp-validation-for="SelectedServiceIds" class="text-danger"></span>
+    </div>
 </div>
