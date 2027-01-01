@@ -1,9 +1,61 @@
 @{
-    ViewData["Title"] = "Customer Portal (Future)";
+    ViewData["Title"] = "Customer Portal";
 }
 
-<div class="alert alert-info mt-3" role="alert">
-    <h4 class="alert-heading">Customer Portal — Future Feature Placeholder</h4>
-    <p>You are authorized as <strong>Customer</strong>. Customer issue submission and tracking will be implemented in later modules.</p>
-</div>
+<div class="container mt-4">
 
+    <h2>Customer Dashboard</h2>
+
+    <p class="text-muted">
+        Welcome to CashRadar. Report ATM issues and track your complaints.
+    </p>
+
+    <div class="row g-4 mt-2">
+
+        <!-- Report ATM Issue -->
+        <div class="col-md-6">
+            <div class="card h-100 shadow-sm">
+                <div class="card-body">
+
+                    <h4 class="card-title">Report ATM Issue</h4>
+
+                    <p class="card-text">
+                        Report ATM malfunctions, cash dispensing issues,
+                        transaction failures or other problems.
+                    </p>
+
+                    <a asp-controller="Issue"
+                       asp-action="Report"
+                       class="btn btn-primary">
+                        Report Issue
+                    </a>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- My Complaints -->
+        <div class="col-md-6">
+            <div class="card h-100 shadow-sm">
+                <div class="card-body">
+
+                    <h4 class="card-title">My Complaints</h4>
+
+                    <p class="card-text">
+                        View your submitted complaints, track their status
+                        and check resolution updates.
+                    </p>
+
+                    <a asp-controller="Issue"
+                       asp-action="My"
+                       class="btn btn-outline-primary">
+                        View Complaints
+                    </a>
+
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+</div>

@@ -1,0 +1,83 @@
+﻿
+@{
+}
+@* Declare the type of data received from the controller *@
+@model List<CashRadar.Models.Domain.IssueReport>
+
+@{
+    ViewData["Title"] = "My Complaints";
+}
+
+<div class="container mt-4">
+
+    <h2>My Complaints</h2>
+    @* Link to complaint submission form *@
+    <a asp-controller="Issue"
+       asp-action="Report"
+       class="btn btn-primary mb-3">
+        Report New Issue
+    </a>
+
+    @* Check whether the customer has any complaints *@
+    @if (Model == null || !Model.Any())
+    {
+        <div class="alert alert-info">
+            You have not submitted any complaints yet.
+        </div>
+    }
+    else
+    {
+        <div class="table-responsive">
+
+            <table class="table table-bordered table-hover">
+
+                @* Table headings *@
+                <thead class="table-dark">
+                    <tr>
+                        <th>Reference Number</th>
+                        <th>ATM Code</th>
+                        <th>Issue Type</th>
+                        <th>Status</th>
+                        <th>Reported Date (UTC)</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+
+                    @* Iterate through all customer complaints *@
+                    @foreach (var issue in Model)
+                    {
+                        <tr>
+                            <td>@issue.ReferenceNumber</td>
+
+                            <td>@(issue.Atm?.AtmCode ?? "N/A")</td>
+
+                            <td>@issue.IssueType</td>
+
+                            <td>@issue.Status</td>
+
+                            <td>
+                                @issue.CreatedAtUtc.ToString("dd MMM yyyy")
+                            </td>
+
+                            <td>
+                                @* Navigate to specific complaint *@
+                                <a asp-controller="Issue"
+                                   asp-action="Details"
+                                   asp-route-id="@issue.IssueId"
+                                   class="btn btn-outline-primary btn-sm">
+                                    View Details
+                                </a>
+                            </td>
+                        </tr>
+                    }
+
+                </tbody>
+
+            </table>
+
+        </div>
+    }
+
+</div>

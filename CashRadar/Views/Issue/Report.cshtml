@@ -1,0 +1,79 @@
+﻿@*
+    For more information on enabling MVC for empty projects, visit https://go.microsoft.com/fwlink/?LinkID=397860
+*@
+@{
+    ViewData["Title"] = "Report an Atm Issue";
+}
+@model CashRadar.ViewModels.Issue.IssueReportViewModel
+@using CashRadar.Models.Enums
+
+@{
+    ViewData["Title"] = "Report an ATM Issue";
+}
+
+<h2>Report an ATM Issue</h2>
+
+<form asp-controller="Issue" asp-action="Report" method="post">
+
+    <div asp-validation-summary="ModelOnly"
+         class="text-danger"></div>
+
+    <!-- ATM Dropdown -->
+    <div class="mb-3">
+        <label asp-for="AtmId" class="form-label">
+            Select ATM
+        </label>
+
+        <select asp-for="AtmId"
+                asp-items="ViewBag.Atms"
+                class="form-select">
+            <option value="">-- Select ATM --</option>
+        </select>
+
+        <span asp-validation-for="AtmId"
+              class="text-danger"></span>
+    </div>
+
+    <!-- Issue Type Dropdown -->
+    <div class="mb-3">
+        <label asp-for="IssueType" class="form-label">
+            Issue Type
+        </label>
+
+        <select asp-for="IssueType"
+                asp-items="Html.GetEnumSelectList<IssueType>()"
+                class="form-select">
+            <option value="">-- Select Issue Type --</option>
+        </select>
+
+        <span asp-validation-for="IssueType"
+              class="text-danger"></span>
+    </div>
+
+    <!-- Description -->
+    <div class="mb-3">
+        <label asp-for="Description"
+               class="form-label"></label>
+
+        <textarea asp-for="Description"
+                  class="form-control"
+                  rows="5"
+                  maxlength="1000"></textarea>
+
+        <span asp-validation-for="Description"
+              class="text-danger"></span>
+    </div>
+
+    <button type="submit" class="btn btn-primary">
+        Submit Complaint
+    </button>
+
+    <a asp-action="My" class="btn btn-secondary">
+        My Complaints
+    </a>
+
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

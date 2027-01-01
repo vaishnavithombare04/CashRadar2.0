@@ -90,4 +90,7 @@ namespace CashRadar.Models.Domain
         public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
     }
 }
-
+/*
+ These classes only define the data structure. They do not automatically record activities. 
+You must implement that logic in your controller, service or EF Core interceptor.
+ */

@@ -61,7 +61,7 @@ namespace CashRadar.Repositories
                 .ThenBy(a => a.AtmCode)
                 .ToListAsync(cancellationToken);
         }
-
+        
         public Task<AtmEntity?> GetByIdAsync(long atmId, bool trackChanges = false, CancellationToken cancellationToken = default)
         {
             var query = trackChanges ? _dbContext.Atms.AsQueryable() : _dbContext.Atms.AsNoTracking();

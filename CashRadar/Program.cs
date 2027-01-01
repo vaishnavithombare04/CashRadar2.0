@@ -1,13 +1,17 @@
-using System.Security.Claims;
 using CashRadar.Data;
+using CashRadar.DependencyInjection;
 using CashRadar.Models;
+using CashRadar.Repositories;
 using CashRadar.Security;
 using CashRadar.Services;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddIssueModule();
+
 
 // Add services to the container.
 var connectionString = builder.Configuration.GetConnectionString("DefaultConnection") ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
@@ -84,8 +88,19 @@ builder.Services.AddAuthorization(options =>
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IAuditService, AuditService>();
 builder.Services.AddControllersWithViews();
+// Repository registrations
+builder.Services.AddScoped<IAtmRepository, AtmRepository>();
+builder.Services.AddScoped<IIssueRepository, IssueRepository>();
+
+// Service registrations
+builder.Services.AddScoped<IIssueService, IssueService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IAuditService, AuditService>();
+
+builder.Services.AddControllersWithViews();
 
 var app = builder.Build();
+
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())

@@ -1,0 +1,88 @@
+﻿@model CashRadar.Models.Domain.IssueReport
+@using CashRadar.Models.Enums
+
+@{
+    ViewData["Title"] = "Complaint Details";
+}
+
+<h2 class="mb-4">Complaint Details</h2>
+
+<div class="card shadow-sm mb-4">
+
+    <div class="card-header d-flex justify-content-between">
+
+        <strong>@Model.ReferenceNumber</strong>
+
+        @switch (Model.Status)
+        {
+            case IssueStatus.Open:
+                <span class="badge bg-warning text-dark">
+                    Open
+                </span>
+                break;
+
+            case IssueStatus.InProgress:
+                <span class="badge bg-primary">
+                    In Progress
+                </span>
+                break;
+
+            case IssueStatus.Resolved:
+                <span class="badge bg-success">
+                    Resolved
+                </span>
+                break;
+        }
+
+    </div>
+
+    <div class="card-body">
+
+        <div class="row">
+
+            <div class="col-md-6 mb-3">
+                <strong>ATM Code</strong>
+                <p>@Model.Atm?.AtmCode</p>
+            </div>
+
+            <div class="col-md-6 mb-3">
+                <strong>Issue Type</strong>
+                <p>@Model.IssueType</p>
+            </div>
+
+            <div class="col-md-6 mb-3">
+                <strong>Submitted On (UTC)</strong>
+                <p>
+                    @Model.CreatedAtUtc.ToString("dd MMM yyyy HH:mm")
+                </p>
+            </div>
+
+            <div class="col-md-6 mb-3">
+                <strong>Current Status</strong>
+                <p>@Model.Status</p>
+            </div>
+
+        </div>
+
+        <hr />
+
+        <h5>Complaint Description</h5>
+
+        <p style="white-space: pre-wrap">@Model.Description</p>
+
+        @if (Model.Status == IssueStatus.Resolved)
+        {
+            <hr />
+
+            <h5>Resolution Notes</h5>
+
+            <p>@Model.ResolutionNotes</p>
+        }
+
+    </div>
+
+</div>
+
+<a asp-action="My" class="btn btn-secondary">
+    Back to My Complaints
+</a>
