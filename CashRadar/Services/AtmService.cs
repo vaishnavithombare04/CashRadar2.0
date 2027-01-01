@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using CashRadar.Data;
+using CashRadar.Models.Domain;
 using CashRadar.Models.Enums;
 using CashRadar.Repositories;
 using CashRadar.Security;
@@ -13,6 +14,12 @@ namespace CashRadar.Services
     public partial class AtmService : IAtmService
     {
         private const string EntityType = "Atm";
+        private const string ServiceTypeEntityType = "AtmServiceType";
+        private const string CreateServiceTypeAuditAction = "CREATE_ATM_SERVICE_TYPE";
+        private const string UpdateServiceTypeAuditAction = "UPDATE_ATM_SERVICE_TYPE";
+
+        // Explicit business-rule toggle: confirm with team if an ATM must always have at least one service.
+        private static readonly bool AllowEmptyServiceSelection = true;
 
         private readonly ApplicationDbContext _dbContext;
         private readonly IAtmRepository _atmRepository;
@@ -59,7 +66,11 @@ namespace CashRadar.Services
                     OperationalStatus = a.OperationalStatus,
                     IsActive = a.IsActive,
                     CreatedAtUtc = a.CreatedAtUtc,
-                    RowVersion = Convert.ToBase64String(a.RowVersion)
+                    RowVersion = Convert.ToBase64String(a.RowVersion),
+                    SupportedServices = a.ServiceMappings
+                        .Select(m => m.ServiceType.ServiceName)
+                        .OrderBy(name => name)
+                        .ToList()
                 }).ToList()
             };
         }
@@ -94,6 +105,10 @@ namespace CashRadar.Services
                 return null;
             }
 
+            var existingMappings = await _atmRepository.GetServiceMappingsForAtmAsync(
+                atmId, trackChanges: false, cancellationToken);
+            var selectedIds = existingMappings.Select(m => m.ServiceId).ToList();
+
             return new AtmFormViewModel
             {
                 AtmCode = atm.AtmCode,
@@ -105,8 +120,186 @@ namespace CashRadar.Services
                 PinCode = atm.PinCode,
                 ContactDetails = atm.ContactDetails,
                 OperationalStatus = atm.OperationalStatus,
-                RowVersion = Convert.ToBase64String(atm.RowVersion)
+                RowVersion = Convert.ToBase64String(atm.RowVersion),
+                SelectedServiceIds = selectedIds,
+                AvailableServices = await GetServiceCheckboxOptionsAsync(selectedIds, cancellationToken)
             };
+        }
+
+        public async Task<List<ServiceCheckboxOptionViewModel>> GetServiceCheckboxOptionsAsync(
+            IEnumerable<long>? selectedServiceIds = null,
+            CancellationToken cancellationToken = default)
+        {
+            var selectedSet = (selectedServiceIds ?? []).ToHashSet();
+            var services = await _atmRepository.GetAllServiceTypesAsync(cancellationToken);
+
+            return services
+                .Select(s => new ServiceCheckboxOptionViewModel
+                {
+                    ServiceId = s.ServiceId,
+                    ServiceName = s.ServiceName,
+                    IsSelected = selectedSet.Contains(s.ServiceId)
+                })
+                .ToList();
+        }
+
+        public async Task<AtmServiceTypesPageViewModel> GetServiceTypesPageAsync(CancellationToken cancellationToken = default)
+        {
+            var rows = await _atmRepository.GetServiceTypesWithUsageAsync(cancellationToken);
+
+            return new AtmServiceTypesPageViewModel
+            {
+                Services = rows.Select(r => new AtmServiceTypeItemViewModel
+                {
+                    ServiceId = r.ServiceType.ServiceId,
+                    ServiceName = r.ServiceType.ServiceName,
+                    AssignedAtmCount = r.AssignedAtmCount
+                }).ToList()
+            };
+        }
+
+        public async Task<AtmOperationResult> CreateServiceTypeAsync(
+            string serviceName,
+            string actorUserId,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(actorUserId);
+
+            var normalizedName = (serviceName ?? string.Empty).Trim();
+            if (normalizedName.Length == 0)
+            {
+                return AtmOperationResult.Failure(AtmOperationErrorType.Validation, "Service name is required.");
+            }
+
+            if (normalizedName.Length > 100)
+            {
+                return AtmOperationResult.Failure(AtmOperationErrorType.Validation, "Service name cannot exceed 100 characters.");
+            }
+
+            if (await _atmRepository.ExistsServiceTypeByNameAsync(normalizedName, excludeServiceId: null, cancellationToken))
+            {
+                return AtmOperationResult.Failure(
+                    AtmOperationErrorType.DuplicateCode,
+                    $"ATM service '{normalizedName}' already exists.");
+            }
+
+            var strategy = _dbContext.Database.CreateExecutionStrategy();
+            return await strategy.ExecuteAsync(async () =>
+            {
+                await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+                try
+                {
+                    var serviceType = new AtmServiceType { ServiceName = normalizedName };
+                    _atmRepository.AddServiceType(serviceType);
+                    await _dbContext.SaveChangesAsync(cancellationToken);
+
+                    await _auditService.StageAsync(
+                        CreateServiceTypeAuditAction,
+                        ServiceTypeEntityType,
+                        serviceType.ServiceId.ToString(),
+                        $"Created ATM service type '{serviceType.ServiceName}'.",
+                        actorUserId,
+                        cancellationToken);
+
+                    await _dbContext.SaveChangesAsync(cancellationToken);
+                    await transaction.CommitAsync(cancellationToken);
+
+                    return AtmOperationResult.Success(serviceType.ServiceId, $"Service '{serviceType.ServiceName}' was added.");
+                }
+                catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return AtmOperationResult.Failure(
+                        AtmOperationErrorType.DuplicateCode,
+                        $"ATM service '{normalizedName}' already exists.");
+                }
+                catch
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    throw;
+                }
+            });
+        }
+
+        public async Task<AtmOperationResult> RenameServiceTypeAsync(
+            long serviceId,
+            string serviceName,
+            string actorUserId,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(actorUserId);
+
+            if (serviceId <= 0)
+            {
+                return AtmOperationResult.Failure(AtmOperationErrorType.NotFound, "Invalid service ID.");
+            }
+
+            var normalizedName = (serviceName ?? string.Empty).Trim();
+            if (normalizedName.Length == 0)
+            {
+                return AtmOperationResult.Failure(AtmOperationErrorType.Validation, "Service name is required.");
+            }
+
+            if (normalizedName.Length > 100)
+            {
+                return AtmOperationResult.Failure(AtmOperationErrorType.Validation, "Service name cannot exceed 100 characters.");
+            }
+
+            if (await _atmRepository.ExistsServiceTypeByNameAsync(normalizedName, excludeServiceId: serviceId, cancellationToken))
+            {
+                return AtmOperationResult.Failure(
+                    AtmOperationErrorType.DuplicateCode,
+                    $"ATM service '{normalizedName}' already exists.");
+            }
+
+            var strategy = _dbContext.Database.CreateExecutionStrategy();
+            return await strategy.ExecuteAsync(async () =>
+            {
+                await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+                try
+                {
+                    var serviceType = await _atmRepository.GetServiceTypeByIdAsync(serviceId, trackChanges: true, cancellationToken);
+                    if (serviceType is null)
+                    {
+                        await transaction.RollbackAsync(cancellationToken);
+                        return AtmOperationResult.Failure(AtmOperationErrorType.NotFound, "ATM service type was not found.");
+                    }
+
+                    if (string.Equals(serviceType.ServiceName, normalizedName, StringComparison.Ordinal))
+                    {
+                        await transaction.RollbackAsync(cancellationToken);
+                        return AtmOperationResult.Success(serviceType.ServiceId, $"No change made to service '{serviceType.ServiceName}'.");
+                    }
+
+                    var oldName = serviceType.ServiceName;
+                    serviceType.ServiceName = normalizedName;
+
+                    await _auditService.StageAsync(
+                        UpdateServiceTypeAuditAction,
+                        ServiceTypeEntityType,
+                        serviceType.ServiceId.ToString(),
+                        $"Renamed ATM service type: '{oldName}' -> '{normalizedName}'.",
+                        actorUserId,
+                        cancellationToken);
+
+                    await _dbContext.SaveChangesAsync(cancellationToken);
+                    await transaction.CommitAsync(cancellationToken);
+
+                    return AtmOperationResult.Success(serviceType.ServiceId, $"Service renamed from '{oldName}' to '{normalizedName}'.");
+                }
+                catch (DbUpdateException ex) when (IsUniqueConstraintViolation(ex))
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    return AtmOperationResult.Failure(
+                        AtmOperationErrorType.DuplicateCode,
+                        $"ATM service '{normalizedName}' already exists.");
+                }
+                catch
+                {
+                    await transaction.RollbackAsync(cancellationToken);
+                    throw;
+                }
+            });
         }
 
         public async Task<AtmOperationResult> CreateAtmAsync(
@@ -118,6 +311,8 @@ namespace CashRadar.Services
             ArgumentException.ThrowIfNullOrWhiteSpace(actorUserId);
 
             var (normalized, errors) = NormalizeAndValidate(model);
+            var validatedServices = await ValidateSelectedServicesAsync(model.SelectedServiceIds, errors, cancellationToken);
+
             if (errors.Count > 0)
             {
                 return AtmOperationResult.Failure(
@@ -155,11 +350,25 @@ namespace CashRadar.Services
                     _atmRepository.Add(atm);
                     await _dbContext.SaveChangesAsync(cancellationToken);
 
+                    if (validatedServices.Count > 0)
+                    {
+                        var mappings = validatedServices.Select(s => new AtmServiceMapping
+                        {
+                            AtmId = atm.AtmId,
+                            ServiceId = s.ServiceId
+                        });
+                        _atmRepository.AddServiceMappings(mappings);
+                    }
+
+                    var serviceSummary = validatedServices.Count == 0
+                        ? "none"
+                        : string.Join(", ", validatedServices.Select(s => s.ServiceName));
+
                     await _auditService.StageAsync(
                         AuditActions.CreateAtm,
                         EntityType,
                         atm.AtmId.ToString(),
-                        $"Created ATM code={atm.AtmCode}, branch={atm.BranchName}, city={atm.City}, pin={atm.PinCode}, status={atm.OperationalStatus}.",
+                        $"Created ATM code={atm.AtmCode}, branch={atm.BranchName}, city={atm.City}, pin={atm.PinCode}, status={atm.OperationalStatus}, services=[{serviceSummary}].",
                         actorUserId,
                         cancellationToken);
 
@@ -196,6 +405,8 @@ namespace CashRadar.Services
             }
 
             var (normalized, errors) = NormalizeAndValidate(model);
+            var validatedServices = await ValidateSelectedServicesAsync(model.SelectedServiceIds, errors, cancellationToken);
+
             if (errors.Count > 0)
             {
                 return AtmOperationResult.Failure(
@@ -229,7 +440,15 @@ namespace CashRadar.Services
                         return AtmOperationResult.Failure(AtmOperationErrorType.NotFound, "ATM was not found.");
                     }
 
-                    // Apply caller's RowVersion so EF Core detects concurrent updates.
+                    // Protect both scalar edits and mapping-only edits against stale tabs.
+                    if (!atm.RowVersion.SequenceEqual(expectedRowVersion!))
+                    {
+                        await transaction.RollbackAsync(cancellationToken);
+                        return AtmOperationResult.Failure(
+                            AtmOperationErrorType.ConcurrencyConflict,
+                            "This ATM was modified by another administrator. Please reload the latest values and try again.");
+                    }
+
                     _dbContext.Entry(atm).Property(a => a.RowVersion).OriginalValue = expectedRowVersion!;
 
                     var changes = new List<string>();
@@ -270,6 +489,29 @@ namespace CashRadar.Services
                         changes.Add($"status:{atm.OperationalStatus}->{normalized.OperationalStatus}");
                     }
 
+                    // Diff service mappings atomically within the same transaction.
+                    var existingMappings = await _atmRepository.GetServiceMappingsForAtmAsync(
+                        atmId, trackChanges: true, cancellationToken);
+                    var selectedServiceIds = validatedServices.Select(s => s.ServiceId).ToHashSet();
+                    var existingServiceIds = existingMappings.Select(m => m.ServiceId).ToHashSet();
+
+                    var mappingsToRemove = existingMappings
+                        .Where(m => !selectedServiceIds.Contains(m.ServiceId))
+                        .ToList();
+                    var servicesToAdd = validatedServices
+                        .Where(s => !existingServiceIds.Contains(s.ServiceId))
+                        .ToList();
+
+                    if (mappingsToRemove.Count > 0)
+                    {
+                        changes.Add($"removed services:[{string.Join(", ", mappingsToRemove.Select(m => m.ServiceType.ServiceName))}]");
+                    }
+
+                    if (servicesToAdd.Count > 0)
+                    {
+                        changes.Add($"added services:[{string.Join(", ", servicesToAdd.Select(s => s.ServiceName))}]");
+                    }
+
                     if (changes.Count == 0)
                     {
                         await transaction.RollbackAsync(cancellationToken);
@@ -286,6 +528,20 @@ namespace CashRadar.Services
                     atm.PinCode = normalized.PinCode;
                     atm.ContactDetails = normalized.ContactDetails;
                     atm.OperationalStatus = normalized.OperationalStatus;
+
+                    if (mappingsToRemove.Count > 0)
+                    {
+                        _atmRepository.RemoveServiceMappings(mappingsToRemove);
+                    }
+
+                    if (servicesToAdd.Count > 0)
+                    {
+                        _atmRepository.AddServiceMappings(servicesToAdd.Select(s => new AtmServiceMapping
+                        {
+                            AtmId = atm.AtmId,
+                            ServiceId = s.ServiceId
+                        }));
+                    }
 
                     await _auditService.StageAsync(
                         AuditActions.UpdateAtm,
@@ -482,6 +738,46 @@ namespace CashRadar.Services
                     throw;
                 }
             });
+        }
+
+        private async Task<IReadOnlyList<AtmServiceType>> ValidateSelectedServicesAsync(
+            List<long>? submittedIds,
+            Dictionary<string, string> errors,
+            CancellationToken cancellationToken)
+        {
+            var ids = submittedIds ?? [];
+
+            if (ids.Count == 0)
+            {
+                if (!AllowEmptyServiceSelection)
+                {
+                    errors[nameof(AtmFormViewModel.SelectedServiceIds)] = "Select at least one supported service.";
+                }
+
+                return [];
+            }
+
+            if (ids.Any(id => id <= 0))
+            {
+                errors[nameof(AtmFormViewModel.SelectedServiceIds)] = "One or more selected services are invalid.";
+                return [];
+            }
+
+            var distinctIds = ids.Distinct().ToList();
+            if (distinctIds.Count != ids.Count)
+            {
+                errors[nameof(AtmFormViewModel.SelectedServiceIds)] = "Duplicate service selections are not allowed.";
+                return [];
+            }
+
+            var services = await _atmRepository.GetServiceTypesByIdsAsync(distinctIds, cancellationToken);
+            if (services.Count != distinctIds.Count)
+            {
+                errors[nameof(AtmFormViewModel.SelectedServiceIds)] = "One or more selected services do not exist.";
+                return [];
+            }
+
+            return services;
         }
 
         private static (NormalizedAtmInput Normalized, Dictionary<string, string> Errors) NormalizeAndValidate(AtmFormViewModel model)

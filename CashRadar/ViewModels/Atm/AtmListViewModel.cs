@@ -16,6 +16,7 @@ namespace CashRadar.ViewModels.Atm
         public bool IsActive { get; set; }
         public DateTime CreatedAtUtc { get; set; }
         public string RowVersion { get; set; } = string.Empty;
+        public IReadOnlyList<string> SupportedServices { get; set; } = [];
     }
 
     public class AtmListViewModel

@@ -32,16 +32,21 @@ namespace CashRadar.Controllers
         }
 
         [HttpGet]
-        public IActionResult Create()
+        public async Task<IActionResult> Create(CancellationToken cancellationToken = default)
         {
             PopulateStatusOptions();
-            return View(new AtmFormViewModel { OperationalStatus = OperationalStatus.Active });
+            var model = new AtmFormViewModel
+            {
+                OperationalStatus = OperationalStatus.Active,
+                AvailableServices = await _atmService.GetServiceCheckboxOptionsAsync(cancellationToken: cancellationToken)
+            };
+            return View(model);
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(
-            [Bind("AtmCode,BranchName,AddressLine,Area,City,State,PinCode,ContactDetails,OperationalStatus")]
+            [Bind("AtmCode,BranchName,AddressLine,Area,City,State,PinCode,ContactDetails,OperationalStatus,SelectedServiceIds")]
             AtmFormViewModel model,
             CancellationToken cancellationToken = default)
         {
@@ -59,6 +64,7 @@ namespace CashRadar.Controllers
             if (!ModelState.IsValid)
             {
                 PopulateStatusOptions();
+                model.AvailableServices = await _atmService.GetServiceCheckboxOptionsAsync(model.SelectedServiceIds, cancellationToken);
                 return View(model);
             }
 
@@ -67,6 +73,7 @@ namespace CashRadar.Controllers
             {
                 ApplyErrorsToModelState(result);
                 PopulateStatusOptions();
+                model.AvailableServices = await _atmService.GetServiceCheckboxOptionsAsync(model.SelectedServiceIds, cancellationToken);
                 return View(model);
             }
 
@@ -97,7 +104,7 @@ namespace CashRadar.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(
             long id,
-            [Bind("AtmCode,BranchName,AddressLine,Area,City,State,PinCode,ContactDetails,OperationalStatus,RowVersion")]
+            [Bind("AtmCode,BranchName,AddressLine,Area,City,State,PinCode,ContactDetails,OperationalStatus,RowVersion,SelectedServiceIds")]
             AtmFormViewModel model,
             CancellationToken cancellationToken = default)
         {
@@ -121,6 +128,7 @@ namespace CashRadar.Controllers
             {
                 ViewData["AtmId"] = id;
                 PopulateStatusOptions();
+                model.AvailableServices = await _atmService.GetServiceCheckboxOptionsAsync(model.SelectedServiceIds, cancellationToken);
                 return View(model);
             }
 
@@ -135,11 +143,83 @@ namespace CashRadar.Controllers
                 ApplyErrorsToModelState(result);
                 ViewData["AtmId"] = id;
                 PopulateStatusOptions();
+                model.AvailableServices = await _atmService.GetServiceCheckboxOptionsAsync(model.SelectedServiceIds, cancellationToken);
                 return View(model);
             }
 
             TempData["SuccessMessage"] = result.Message;
             return RedirectToAction(nameof(Index));
+        }
+
+        [HttpGet]
+        public async Task<IActionResult> Services(CancellationToken cancellationToken = default)
+        {
+            var viewModel = await _atmService.GetServiceTypesPageAsync(cancellationToken);
+            return View(viewModel);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> CreateService(
+            [Bind(Prefix = "NewService")] AtmServiceTypeFormViewModel model,
+            CancellationToken cancellationToken = default)
+        {
+            var actorUserId = GetCurrentUserId();
+            if (actorUserId is null)
+            {
+                return Forbid();
+            }
+
+            if (!ModelState.IsValid)
+            {
+                var pageModel = await _atmService.GetServiceTypesPageAsync(cancellationToken);
+                pageModel.NewService = model;
+                return View(nameof(Services), pageModel);
+            }
+
+            var result = await _atmService.CreateServiceTypeAsync(model.ServiceName, actorUserId, cancellationToken);
+            if (result.Succeeded)
+            {
+                TempData["SuccessMessage"] = result.Message;
+            }
+            else
+            {
+                TempData["ErrorMessage"] = result.Message;
+            }
+
+            return RedirectToAction(nameof(Services));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> RenameService(
+            long id,
+            string serviceName,
+            CancellationToken cancellationToken = default)
+        {
+            if (id <= 0)
+            {
+                TempData["ErrorMessage"] = "Invalid service ID.";
+                return RedirectToAction(nameof(Services));
+            }
+
+            var actorUserId = GetCurrentUserId();
+            if (actorUserId is null)
+            {
+                return Forbid();
+            }
+
+            var result = await _atmService.RenameServiceTypeAsync(id, serviceName, actorUserId, cancellationToken);
+            if (result.Succeeded)
+            {
+                TempData["SuccessMessage"] = result.Message;
+            }
+            else
+            {
+                TempData["ErrorMessage"] = result.Message;
+            }
+
+            return RedirectToAction(nameof(Services));
         }
 
         [HttpPost]

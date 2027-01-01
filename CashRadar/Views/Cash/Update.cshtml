@@ -1,0 +1,157 @@
+@model CashRadar.ViewModels.Cash.CashUpdateViewModel
+@using CashRadar.Models.Enums
+@inject CashRadar.Services.ICashFreshnessService FreshnessService
+@{
+    ViewData["Title"] = $"Update Cash - {Model.AtmCode}";
+    var txOptions = ViewBag.TransactionTypeOptions as IEnumerable<SelectListItem>
+        ?? Enum.GetValues<CashTransactionType>()
+            .Select(t => new SelectListItem(t.ToString(), t.ToString()));
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h2 class="mb-1">Update Estimated Cash &mdash; @Model.AtmCode</h2>
+        <p class="text-muted mb-0">@Model.BranchName &bull; @Model.LocationSummary</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="Update" asp-route-id="@Model.AtmId" class="btn btn-outline-primary">Reload Latest</a>
+        <a asp-action="History" asp-route-id="@Model.AtmId" class="btn btn-outline-secondary">View History</a>
+        <a asp-action="Index" class="btn btn-outline-secondary">Cash Overview</a>
+    </div>
+</div>
+
+<div class="alert alert-info py-2" role="note">
+    <strong>Note:</strong> Cash values are <strong>estimated balances</strong> based on manually recorded note counts, not live banking transactions.
+    Each update saves a complete immutable snapshot retaining all unchanged prior denomination balances.
+</div>
+
+@if (!Model.IsActive)
+{
+    <div class="alert alert-warning" role="alert">
+        This ATM is currently <strong>deactivated</strong>. Reactivate it from <a asp-controller="AdminAtm" asp-action="Index">Manage ATMs</a> before recording cash updates.
+    </div>
+}
+
+<div class="row g-3 mb-3">
+    <div class="col-md-5">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <h6 class="text-muted text-uppercase small mb-2">Current Estimated Balance (Latest Snapshot)</h6>
+                <div class="fs-3 fw-semibold mb-1">
+                    @if (Model.CurrentTotalEstimatedCash.HasValue)
+                    {
+                        <span>&#8377;@Model.CurrentTotalEstimatedCash.Value.ToString("N2")</span>
+                    }
+                    else
+                    {
+                        <span class="text-muted fs-5 fw-normal">Unknown (No snapshot yet)</span>
+                    }
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2 small">
+                    <span class="badge @FreshnessService.GetBadgeClass(Model.FreshnessStatus)">
+                        @FreshnessService.GetDisplayLabel(Model.FreshnessStatus)
+                    </span>
+                    <span class="text-muted">
+                        @(Model.LastUpdatedUtc.HasValue
+                            ? $"Updated {Model.LastUpdatedUtc.Value:yyyy-MM-dd HH:mm:ss} UTC"
+                            : "No update recorded")
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-7">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <h6 class="text-muted text-uppercase small mb-2">Prior Denomination Counts</h6>
+                @if (Model.CurrentBreakdown.Count == 0)
+                {
+                    <div class="text-muted small">No previous snapshot exists. Deposits start from 0 notes per denomination.</div>
+                }
+                else
+                {
+                    <div class="d-flex flex-wrap gap-2">
+                        @foreach (var row in Model.CurrentBreakdown)
+                        {
+                            <div class="border rounded px-3 py-2 bg-light">
+                                <div class="fw-semibold">&#8377;@row.DenominationValue</div>
+                                <div class="small text-muted">@row.NoteCount note(s) &bull; &#8377;@row.EstimatedAmount.ToString("N2")</div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <form asp-action="Update" asp-route-id="@Model.AtmId" method="post">
+            <input type="hidden" asp-for="ExpectedLatestCashUpdateId" />
+
+            @if (ViewData.ModelState.TryGetValue(string.Empty, out var modelErrors) && modelErrors.Errors.Count > 0)
+            {
+                <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            }
+
+            <div class="row g-3 mb-3">
+                <div class="col-md-5">
+                    <label asp-for="TransactionType" class="form-label"></label>
+                    <select asp-for="TransactionType" asp-items="txOptions" class="form-select"></select>
+                    <span asp-validation-for="TransactionType" class="text-danger"></span>
+                </div>
+                <div class="col-md-7">
+                    <label asp-for="Remarks" class="form-label"></label>
+                    <input asp-for="Remarks" class="form-control" maxlength="255" placeholder="Optional reference or notes (max 255 chars)" />
+                    <span asp-validation-for="Remarks" class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="table-responsive mb-3">
+                <table class="table table-bordered align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Denomination</th>
+                            <th>Prior Notes</th>
+                            <th style="width: 240px;">Notes to Add / Withdraw</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < Model.Entries.Count; i++)
+                        {
+                            <tr>
+                                <td class="fw-semibold">
+                                    &#8377;@Model.Entries[i].DenominationValue
+                                    <input type="hidden" asp-for="Entries[i].DenominationId" />
+                                </td>
+                                <td class="text-muted">
+                                    @Model.Entries[i].CurrentNoteCount note(s)
+                                </td>
+                                <td>
+                                    <input asp-for="Entries[i].NoteCount"
+                                           type="number"
+                                           min="0"
+                                           step="1"
+                                           class="form-control"
+                                           aria-label="Note count for @Model.Entries[i].DenominationValue" />
+                                    <span asp-validation-for="Entries[i].NoteCount" class="text-danger small"></span>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary" disabled="@(!Model.IsActive)">Record Cash Update</button>
+                <a asp-action="History" asp-route-id="@Model.AtmId" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

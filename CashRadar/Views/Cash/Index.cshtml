@@ -1,0 +1,90 @@
+@model CashRadar.ViewModels.Cash.CashOverviewViewModel
+@using CashRadar.Models.Enums
+@inject CashRadar.Services.ICashFreshnessService FreshnessService
+@{
+    ViewData["Title"] = "Cash Management";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h2 class="mb-1">Estimated Cash Overview</h2>
+        <p class="text-muted mb-0">
+            Estimated balances derived from the latest immutable snapshot per ATM (<strong>not</strong> actual banking transactions).
+        </p>
+    </div>
+    <a asp-controller="AdminAtm" asp-action="Index" class="btn btn-outline-secondary">Manage ATMs</a>
+</div>
+
+@if (TempData["SuccessMessage"] is string successMessage)
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @successMessage
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+    </div>
+}
+
+@if (Model.Items.Count == 0)
+{
+    <div class="alert alert-info" role="alert">
+        No ATMs exist yet. Add an ATM from <a asp-controller="AdminAtm" asp-action="Create">Manage ATMs</a> first.
+    </div>
+}
+else
+{
+    <div class="table-responsive shadow-sm rounded">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>ATM Code</th>
+                    <th>Branch &amp; Location</th>
+                    <th>Estimated Cash</th>
+                    <th>Freshness (24h UTC)</th>
+                    <th>Last Updated (UTC)</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.Items)
+                {
+                    <tr class="@(item.IsActive ? string.Empty : "table-secondary")">
+                        <td class="fw-semibold text-nowrap">
+                            @item.AtmCode
+                            @if (!item.IsActive)
+                            {
+                                <div><span class="badge bg-secondary">Deactivated</span></div>
+                            }
+                        </td>
+                        <td>
+                            <div class="fw-medium">@item.BranchName</div>
+                            <div class="small text-muted">@item.Area, @item.City - @item.PinCode</div>
+                        </td>
+                        <td class="fw-semibold text-nowrap">
+                            @if (item.CurrentTotalEstimatedCash.HasValue)
+                            {
+                                <span>&#8377;@item.CurrentTotalEstimatedCash.Value.ToString("N2")</span>
+                            }
+                            else
+                            {
+                                <span class="text-muted fw-normal">Unknown (No update)</span>
+                            }
+                        </td>
+                        <td>
+                            <span class="badge @FreshnessService.GetBadgeClass(item.FreshnessStatus)">
+                                @FreshnessService.GetDisplayLabel(item.FreshnessStatus)
+                            </span>
+                        </td>
+                        <td class="small text-nowrap">
+                            @(item.LastUpdatedUtc.HasValue ? item.LastUpdatedUtc.Value.ToString("yyyy-MM-dd HH:mm:ss 'UTC'") : "—")
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <div class="d-inline-flex gap-1">
+                                <a asp-action="Update" asp-route-id="@item.AtmId" class="btn btn-sm btn-primary @(item.IsActive ? string.Empty : "disabled")">Update Cash</a>
+                                <a asp-action="History" asp-route-id="@item.AtmId" class="btn btn-sm btn-outline-secondary">History</a>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

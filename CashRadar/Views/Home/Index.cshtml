@@ -1,8 +1,96 @@
-﻿@{
-    ViewData["Title"] = "Home Page";
+@model CashRadar.ViewModels.Search.HomeLandingViewModel
+@using CashRadar.Models.Enums
+@using CashRadar.ViewModels.Search
+@{
+    ViewData["Title"] = "CashRadar - Find ATMs & Estimated Cash";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<div class="p-4 p-md-5 mb-4 rounded bg-light border shadow-sm">
+    <div class="row align-items-center g-4">
+        <div class="col-lg-5">
+            <h1 class="display-5 fw-semibold mb-2">CashRadar 2.0</h1>
+            <p class="lead text-muted mb-2">
+                Find nearby active ATMs, supported services, and latest <strong>estimated</strong> cash availability before you step out.
+            </p>
+            <p class="small text-muted mb-0">
+                Balances are estimated from the latest administrator snapshot (24-hour freshness indicator) and are not live banking transactions.
+            </p>
+        </div>
+        <div class="col-lg-7">
+            <form asp-controller="AtmSearch" asp-action="Index" method="get" class="card shadow-sm">
+                <div class="card-body">
+                    <h5 class="card-title mb-3">Search ATMs</h5>
+                    <div class="row g-2">
+                        <div class="col-md-4">
+                            <label for="home_City" class="form-label mb-1">City</label>
+                            <input id="home_City" name="City" class="form-control" maxlength="100" placeholder="e.g., Pune" />
+                        </div>
+                        <div class="col-md-4">
+                            <label for="home_Area" class="form-label mb-1">Area</label>
+                            <input id="home_Area" name="Area" class="form-control" maxlength="100" placeholder="e.g., Shivajinagar" />
+                        </div>
+                        <div class="col-md-4">
+                            <label for="home_PinCode" class="form-label mb-1">PIN Code</label>
+                            <input id="home_PinCode" name="PinCode" class="form-control" maxlength="10" inputmode="numeric" placeholder="e.g., 411005" />
+                        </div>
+                    </div>
+
+                    <div class="row g-2 mt-1">
+                        <div class="col-md-5">
+                            <label for="home_StatusFilter" class="form-label mb-1">Operational Status</label>
+                            <select id="home_StatusFilter" name="StatusFilter" class="form-select">
+                                <option value="@nameof(OperationalStatus.Active)" selected>Active</option>
+                                <option value="@nameof(OperationalStatus.OutOfService)">Out of Service</option>
+                                <option value="@nameof(OperationalStatus.TemporarilyClosed)">Temporarily Closed</option>
+                                <option value="@AtmSearchCriteriaViewModel.AllStatusesValue">All Statuses</option>
+                            </select>
+                        </div>
+                        <div class="col-md-7 d-flex align-items-end gap-2">
+                            <button type="submit" class="btn btn-primary flex-fill">Search ATMs</button>
+                            <a asp-controller="AtmSearch" asp-action="Index" class="btn btn-outline-secondary">Browse All</a>
+                        </div>
+                    </div>
+
+                    @if (Model.AvailableServices.Count > 0)
+                    {
+                        <div class="mt-3">
+                            <div class="small text-muted mb-1">Supported Services (matches <strong>ANY</strong> selected):</div>
+                            <div class="d-flex flex-wrap gap-3">
+                                @foreach (var service in Model.AvailableServices)
+                                {
+                                    <div class="form-check form-check-inline mb-0 me-0">
+                                        <input class="form-check-input" type="checkbox" id="home_svc_@service.ServiceId" name="ServiceIds" value="@service.ServiceId" />
+                                        <label class="form-check-label small" for="home_svc_@service.ServiceId">@service.ServiceName</label>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    }
+                </div>
+            </form>
+        </div>
+    </div>
 </div>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">Recently Updated Active ATMs</h3>
+    <a asp-controller="AtmSearch" asp-action="Index" class="btn btn-sm btn-outline-primary">View All Active ATMs</a>
+</div>
+
+@if (Model.RecentlyUpdatedAtms.Count == 0)
+{
+    <div class="alert alert-light border" role="alert">
+        No active ATMs have recorded cash snapshots yet. Use the search bar above to browse active ATMs.
+    </div>
+}
+else
+{
+    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
+        @foreach (var atm in Model.RecentlyUpdatedAtms)
+        {
+            <div class="col">
+                <partial name="~/Views/AtmSearch/_AtmCard.cshtml" model="atm" />
+            </div>
+        }
+    </div>
+}

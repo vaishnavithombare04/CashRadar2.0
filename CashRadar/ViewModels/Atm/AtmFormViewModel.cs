@@ -58,5 +58,15 @@ namespace CashRadar.ViewModels.Atm
         /// Base64-encoded optimistic concurrency token used on Edit requests.
         /// </summary>
         public string? RowVersion { get; set; }
+
+        /// <summary>
+        /// Selected AtmServiceType IDs posted from checkboxes on Create/Edit forms.
+        /// </summary>
+        public List<long> SelectedServiceIds { get; set; } = [];
+
+        /// <summary>
+        /// Available service types rendered as checkboxes (display-only; never trusted on POST).
+        /// </summary>
+        public List<ServiceCheckboxOptionViewModel> AvailableServices { get; set; } = [];
     }
 }
